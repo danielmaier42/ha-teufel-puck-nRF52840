@@ -43,3 +43,5 @@ This independent project is unaffiliated with Teufel or Makerdiary.
 ## License
 
 The original integration and build tooling are available under the [MIT License](LICENSE). The TinyUSB patch retains the [upstream MIT notices](firmware/TinyUSB-LICENSE). Third-party firmware and SDK sources remain subject to their own terms.
+
+The [Teufel site icon](https://teufel.de/) and [Teufel wordmark](https://commons.wikimedia.org/wiki/File:Lautsprecher_Teufel_Logo.svg) identify compatible equipment. These trademarks are excluded from the project license.
