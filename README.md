@@ -19,7 +19,7 @@ Control a Teufel amplifier with a Makerdiary nRF52840 MDK USB Dongle and Home As
 
 1. For standalone use, prepare the [Thread firmware](firmware/thread/README.md). Pair it through Matter in the Home Assistant companion app using your private QR code. For wired use only, install the [USB firmware](firmware/README.md) instead and give Home Assistant read/write access to the serial device.
 2. In HACS, open **Custom repositories** from the menu, add `https://github.com/danielmaier42/ha-teufel-puck-nRF52840` as **Integration**, and download **Teufel Puck**. This is a custom repository, not a default catalog listing.
-3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Teufel Puck**, choose the Matter serial number or USB port and confirm experimental control. To prepare the player before commissioning, choose manual Matter setup and enter the serial number from your local build. The player becomes available after pairing.
+3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Teufel Puck**, choose the Matter serial number or USB port and confirm experimental control. To prepare the player before commissioning, choose manual Matter setup and paste the private value from `pairing.txt` to display the QR code. You can also enter just the serial number and import the pairing value later. The player becomes available after pairing.
 
 For a manual Git install, run the following from the Home Assistant configuration directory on a host with Git. Start with an absent destination directory.
 
@@ -30,6 +30,12 @@ cp -R ha-teufel-puck-nRF52840/custom_components/teufel_puck custom_components/
 ```
 
 Then follow step 3. Upgrade with HACS or run `git -C ha-teufel-puck-nRF52840 pull --ff-only` and replace the installed component directory with the updated copy. Restart after upgrading. Remove the integration entry before uninstalling its files.
+
+## Matter QR code
+
+Open **Settings → Devices & services → Teufel Puck → Configure** on the Thread entry. Import the private `pairing.txt` value once if needed. Scan the displayed QR code from the Home Assistant companion app on a second device using **Add Matter device**. A serial number alone cannot recover the code. Earlier builds provide `pair.png` directly.
+
+The pairing value is stored in the Home Assistant configuration entry and can be included in backups. Protect both. Select the removal checkbox and submit to forget the saved code without removing the player or changing the firmware. Keep the original private build for recovery.
 
 ## Operation
 

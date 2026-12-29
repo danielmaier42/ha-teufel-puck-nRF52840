@@ -10,3 +10,4 @@ __pycache__/
 private.conf
 pair.png
 *.elf
+pairing.txt

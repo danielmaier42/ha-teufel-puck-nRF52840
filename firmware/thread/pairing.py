@@ -27,13 +27,16 @@ def create(sdk: Path, destination: Path) -> None:
     salt = secrets.token_bytes(32)
     verifier = generate_verifier(pin, salt, 1000)
     payload = SetupPayload(discriminator, pin, rendezvous=2, vid=0xFFF1, pid=0x8005)
-    qrcode.make(payload.generate_qrcode()).save(destination / "pair.png")
+    serial = secrets.token_hex(8)
+    code = payload.generate_qrcode()
+    (destination / "pairing.txt").write_text(f"{serial}:{code}\n")
+    qrcode.make(code).save(destination / "pair.png")
     (destination / "private.conf").write_text(
         f"CONFIG_CHIP_DEVICE_DISCRIMINATOR=0x{discriminator:x}\n"
         f"CONFIG_CHIP_DEVICE_SPAKE2_PASSCODE={pin}\n"
         f'CONFIG_CHIP_DEVICE_SPAKE2_SALT="{base64.b64encode(salt).decode()}"\n'
         f'CONFIG_CHIP_DEVICE_SPAKE2_TEST_VERIFIER="{base64.b64encode(verifier).decode()}"\n'
-        f'CONFIG_CHIP_DEVICE_SERIAL_NUMBER="{secrets.token_hex(8)}"\n'
+        f'CONFIG_CHIP_DEVICE_SERIAL_NUMBER="{serial}"\n'
     )
 
 
