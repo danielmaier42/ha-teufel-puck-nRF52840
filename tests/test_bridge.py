@@ -164,12 +164,43 @@ def test_lifecycle(usb, tmp_path, thread, monkeypatch):
             assert player is not None, hass.states.async_entity_ids("media_player")
             assert player.state == ("unavailable" if thread else "unknown")
             assert player.attributes["friendly_name"] == "Teufel Heimkino"
+            if thread:
+                options = hass.config_entries.options
+                form = await options.async_init(entry.entry_id)
+                assert form["step_id"] == "init"
+                code = "MT:" + "A" * 19
+                rejected = await options.async_configure(
+                    form["flow_id"], {"pairing": "f" * 16 + ":" + code}
+                )
+                assert rejected["errors"] == {"pairing": "invalid_pairing"}
+                scan = await options.async_configure(
+                    form["flow_id"], {"pairing": "0123456789abcdef:" + code}
+                )
+                assert scan["step_id"] == "scan"
+                assert scan["data_schema"].schema["qr_code"].config["data"] == code
+                await options.async_configure(scan["flow_id"], {})
+                assert code not in str(player.attributes)
+                scan = await options.async_init(entry.entry_id)
+                assert scan["step_id"] == "scan"
+                await options.async_configure(scan["flow_id"], {"forget": True})
+                assert "pairing_code" not in entry.data
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
             assert entry.state == config_entries.ConfigEntryState.LOADED
             await hass.config_entries.async_remove(entry.entry_id)
             await hass.async_block_till_done()
             assert not hass.states.async_entity_ids("media_player")
+            if thread:
+                start = await flow.async_init("teufel_puck", context={"source": "user"})
+                setup = await flow.async_configure(start["flow_id"], data)
+                scan = await flow.async_configure(
+                    setup["flow_id"], {"pairing": "0123456789abcdef:" + code}
+                )
+                assert scan["step_id"] == "scan"
+                created = await flow.async_configure(scan["flow_id"], {})
+                assert created["result"].data["pairing_code"] == code
+                await hass.async_block_till_done()
+                await hass.config_entries.async_remove(created["result"].entry_id)
         finally:
             await hass.async_stop(force=True)
 

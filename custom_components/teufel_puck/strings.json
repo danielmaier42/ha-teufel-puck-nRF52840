@@ -11,20 +11,51 @@
       },
       "thread": {
         "title": "Prepare a Thread player",
-        "description": "Enter the 16 hexadecimal characters from CONFIG_CHIP_DEVICE_SERIAL_NUMBER. Keep the setup code private. The player remains unavailable until paired via Matter.",
+        "description": "Paste the private pairing.txt value from the firmware build to show the Matter QR code. Alternatively enter only the firmware serial number to prepare the player without a code. The code is stored locally in the configuration entry until removed.",
         "data": {
-          "serial_number": "Firmware serial number"
+          "serial_number": "Firmware serial number",
+          "pairing": "Private pairing value"
+        }
+      },
+      "scan": {
+        "title": "Matter pairing code",
+        "description": "In the Home Assistant app on your phone, add a new Matter device and scan this code. Keep it private. Close this dialog if the device is already paired.",
+        "data": {
+          "qr_code": "Matter QR code"
         }
       }
     },
     "error": {
       "cannot_connect": "Could not verify the bridge. Check USB access and firmware.",
       "confirm": "Confirm experimental control to continue.",
-      "invalid_serial": "Enter a 16-character hexadecimal serial number."
+      "invalid_serial": "Enter a 16-character hexadecimal serial number.",
+      "invalid_pairing": "Use the complete pairing.txt value from the matching firmware build."
     },
     "abort": {
       "no_bridge": "Set up the Matter integration for a Thread bridge, or connect a local USB bridge.",
       "already_configured": "This bridge is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Import Matter pairing code",
+        "description": "Paste the private pairing.txt value for this bridge once. It is saved in the configuration entry until removed.",
+        "data": {
+          "pairing": "Private pairing value"
+        }
+      },
+      "scan": {
+        "title": "Matter pairing code",
+        "description": "In the Home Assistant app on your phone, add a new Matter device and scan this code. Keep it private. Close this dialog if the device is already paired.",
+        "data": {
+          "qr_code": "Matter QR code",
+          "forget": "Remove the stored code when closing"
+        }
+      }
+    },
+    "error": {
+      "invalid_pairing": "Use the complete pairing.txt value from the matching firmware build."
     }
   }
 }
