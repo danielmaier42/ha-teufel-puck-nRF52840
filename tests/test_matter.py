@@ -1,6 +1,7 @@
 """Use the real Matter command encoder and a simulated client."""
 
 import asyncio
+from time import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -143,3 +144,36 @@ def test_center_requires_matching_version(version, hold):
         with pytest.raises(HomeAssistantError):
             asyncio.run(bridge.press(hold=hold))
         client.send_device_command.assert_not_called()
+
+
+@pytest.mark.parametrize("mute", [True, False])
+@pytest.mark.parametrize("fail_at", ["serial", "version", "command"])
+def test_failed_read_preserves_player_state(mute, fail_at):
+    hass, client, _node = fixture_client()
+    entry = SimpleNamespace(
+        data={"power": "on", "power_time": time(), "muted": False},
+        options={"power_control": True},
+    )
+    player = ThreadPlayer(MatterBridge(hass, KEY), entry)
+    player.hass = hass
+    player.async_write_ha_state = MagicMock()
+    hass.config_entries.async_update_entry.side_effect = lambda e, data: setattr(
+        e, "data", data
+    )
+    client.read_attribute.side_effect = [
+        TimeoutError if fail_at == "serial" else {"0/40/15": SERIAL},
+        TimeoutError if fail_at == "version" else {"0/40/9": 300},
+    ]
+    client.send_device_command.side_effect = TimeoutError
+    with pytest.raises(
+        HomeAssistantError,
+        match="unconfirmed" if fail_at == "command" else "No command was sent",
+    ):
+        asyncio.run(player.async_mute_volume(True) if mute else player.async_turn_off())
+    if fail_at == "command":
+        client.send_device_command.assert_awaited_once()
+        assert (player.is_volume_muted if mute else player.state) is None
+    else:
+        client.send_device_command.assert_not_called()
+        assert player.state == "on" and player.is_volume_muted is False
+        hass.config_entries.async_update_entry.assert_not_called()
