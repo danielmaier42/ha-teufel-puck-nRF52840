@@ -44,9 +44,13 @@ public:
             const auto mode = static_cast<uint8_t>(args.stepMode);
             Status status = Status::InvalidCommand;
             if (mode <= 1 && args.stepSize == 1 && !args.transitionTime.IsNull() &&
-                args.transitionTime.Value() == 0 &&
                 chip::DeviceLayer::ConnectivityMgr().IsThreadAttached()) {
-                status = queue_once(mode == 0 ? 0x61 : 0x62) ? Status::Success : Status::Busy;
+                // Private bridge extension. Never map the native speaker mute switch to power.
+                const auto transition = args.transitionTime.Value();
+                if (transition == 0 || transition == 0x5450) {
+                    const uint8_t action = transition == 0 ? 0x61 + mode : 0x63 + mode;
+                    status = queue_once(action) ? Status::Success : Status::Busy;
+                }
             }
             context.mCommandHandler.AddStatus(context.mRequestPath, status);
         });
@@ -205,7 +209,7 @@ int main()
     }
     k_sleep(K_MSEC(800));
     const uint8_t action = request.load();
-    if (action == 0x61 || action == 0x62) NRF_POWER->GPREGRET = action ^ 0xffu;
+    if (action >= 0x61 && action <= 0x64) NRF_POWER->GPREGRET = action ^ 0xffu;
     NRF_POWER->GPREGRET2 = action;
     sys_reboot(SYS_REBOOT_WARM);
     return 0;

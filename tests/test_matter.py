@@ -127,3 +127,18 @@ def test_setup_status_never_sends_or_pairs():
     hass.config_entries.async_loaded_entries.return_value = []
     assert "not loaded" in setup_status(hass, KEY)
     assert all(call[0] == "get_nodes" for call in client.method_calls)
+
+
+@pytest.mark.parametrize("version", [0, 300])
+def test_power_requires_matching_version(version):
+    hass, client, _node = fixture_client()
+    client.read_attribute.side_effect = [{"0/40/15": SERIAL}, {"0/40/9": version}]
+    bridge = MatterBridge(hass, KEY)
+    if version == 300:
+        asyncio.run(bridge.step(False, power=True))
+        command = client.send_device_command.await_args.kwargs["command"]
+        assert command.transitionTime == 0x5450 and command.stepMode == 1
+    else:
+        with pytest.raises(HomeAssistantError):
+            asyncio.run(bridge.step(False, power=True))
+        client.send_device_command.assert_not_called()

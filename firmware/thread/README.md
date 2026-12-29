@@ -1,8 +1,8 @@
 # Standalone Matter over Thread bridge
 
-Use a Makerdiary nRF52840 MDK USB Dongle with UF2 bootloader 0.7.1. USB power is sufficient during operation. The Thread application replaces the wired USB bridge. It exposes a development Speaker endpoint on endpoint 1. The Home Assistant integration sends Level Control Step with size 1 and zero transition time. Restoring a level or changing OnOff never triggers a radio command.
+Use a Makerdiary nRF52840 MDK USB Dongle with UF2 bootloader 0.7.1. USB power is sufficient during operation. The Thread application replaces the wired USB bridge. It exposes a development Speaker endpoint on endpoint 1. The Home Assistant integration sends Level Control Step with size 1 and zero transition time for rotation. Firmware 0.3.0 reserves transition time 0x5450 for a center press (up) or hold (down). This private extension is available to paired controllers. The integration checks software version 300 before using it. The side input button is unsupported. Restoring a level or changing OnOff never triggers a radio command.
 
-The dongle has one radio. It accepts a step while attached to Thread and waits 800 ms for the Matter reply to leave. A reset transfers control from Zephyr at 0x8000 to the Gazell stage at 0x1000. This stage consumes a one-shot request before sending a single rotation through the upstream bridge library, records the result and resets back to Matter. The bridge cannot report amplifier state. Expect reconnect delays and possible loss of the radio session. Standby wake, commissioning and receiver behavior remain unverified.
+The dongle has one radio. It accepts a step while attached to Thread and waits 800 ms for the Matter reply to leave. A reset transfers control from Zephyr at 0x8000 to the Gazell stage at 0x1000. This stage consumes a one-shot request before sending a single action through the upstream bridge library, records the result and resets back to Matter. The bridge cannot report amplifier state. Expect reconnect delays and possible loss of the radio session. Standby wake and receiver behavior remain unverified.
 
 ## Diagnostics
 
