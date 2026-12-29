@@ -4,11 +4,7 @@
 #include "nrf.h"
 #include "nrf_gzll.h"
 
-static volatile bool stopped;
-void nrf_gzll_disabled(void) { stopped = true; }
-void nrf_gzll_device_tx_success(uint32_t pipe, nrf_gzll_device_tx_info_t info) {}
-void nrf_gzll_device_tx_failed(uint32_t pipe, nrf_gzll_device_tx_info_t info) {}
-void nrf_gzll_host_rx_data_ready(uint32_t pipe, nrf_gzll_host_rx_info_t info) {}
+extern bool send_step(bool up);
 
 static uint8_t exercise_radio(void)
 {
@@ -32,7 +28,7 @@ static uint8_t exercise_radio(void)
         if (count == 1000000) return 0x55;
     }
     nrf_gzll_disable();
-    for (unsigned count = 0; !stopped; ++count) {
+    for (unsigned count = 0; nrf_gzll_is_enabled(); ++count) {
         if (count == 1000000) return 0x56;
     }
     return nrf_gzll_is_enabled() ? 0x57 : 0x52;
@@ -43,11 +39,17 @@ int main(void)
     SCB->VTOR = 0x1000;
     __DSB();
     __ISB();
-    if (NRF_POWER->GPREGRET2 == 0x51) {
+    const uint32_t request = NRF_POWER->GPREGRET2;
+    const bool volume = (request == 0x61 || request == 0x62) &&
+                        NRF_POWER->GPREGRET == (request ^ 0xffu);
+    if (volume || request == 0x51) {
         // Consume before running so an interrupted test cannot replay.
+        NRF_POWER->GPREGRET = 0;
         NRF_POWER->GPREGRET2 = 0x58;
         __enable_irq();
-        NRF_POWER->GPREGRET2 = exercise_radio();
+        NRF_POWER->GPREGRET2 = volume
+            ? (send_step(request == 0x61) ? 0x59 : 0x5a)
+            : exercise_radio();
         NVIC_SystemReset();
     }
     const uint32_t *vectors = (const uint32_t *)0x8000;

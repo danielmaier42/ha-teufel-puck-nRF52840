@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: python -m pip install homeassistant==2026.12.4 pyserial==3.5 pytest ruff intelhex
+      - run: python -m pip install homeassistant==2026.12.4 pyserial==3.5 pytest ruff intelhex matter-python-client==1.6.1
       - run: ruff check custom_components tests firmware/thread
       - run: ruff format --check custom_components tests firmware/thread
       - run: sh -n firmware/build.sh
