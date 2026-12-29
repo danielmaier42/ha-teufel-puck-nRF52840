@@ -5,9 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from chip.clusters.Objects import BasicInformation
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.teufel_puck.matter import MatterBridge, speakers
+from custom_components.teufel_puck.matter import MatterBridge, setup_status, speakers
 from custom_components.teufel_puck.media_player import ThreadPlayer
 
 SERIAL = "0123456789abcdef"
@@ -22,7 +23,8 @@ def fixture_client():
             attributes={
                 "0/40/2": 65521,
                 "0/40/4": 32773,
-                "0/40/5": "Teufel Puck Thread",
+                f"0/40/{BasicInformation.Attributes.ProductName.attribute_id}": "Teufel Puck Thread",
+                f"0/40/{BasicInformation.Attributes.NodeLabel.attribute_id}": "",
                 "0/40/15": SERIAL,
                 "1/29/0": [{"0": 34, "1": 1}],
             }
@@ -44,7 +46,7 @@ def fixture_client():
     [
         ("0/40/2", 1),
         ("0/40/4", 0),
-        ("0/40/5", "Puck Radio Probe"),
+        ("0/40/3", "Puck Radio Probe"),
         ("0/40/15", None),
         ("1/29/0", [{"0": 257}]),
     ],
@@ -101,3 +103,27 @@ def test_no_retry():
     with pytest.raises(HomeAssistantError):
         asyncio.run(MatterBridge(hass, KEY).step(False))
     client.send_device_command.assert_awaited_once()
+
+
+def test_label_does_not_determine_product():
+    hass, _client, node = fixture_client()
+    attrs = node.node_data.attributes
+    attrs["0/40/5"] = "Living room"
+    assert KEY in speakers(hass)
+    attrs["0/40/5"] = "Teufel Puck Thread"
+    del attrs["0/40/3"]
+    assert not speakers(hass)
+
+
+def test_setup_status_never_sends_or_pairs():
+    hass, client, node = fixture_client()
+    assert "Connected" in setup_status(hass, KEY)
+    node.available = False
+    assert "offline" in setup_status(hass, KEY)
+    client.get_nodes.return_value = [node, node]
+    assert "blocked" in setup_status(hass, KEY)
+    client.get_nodes.return_value = []
+    assert "Waiting" in setup_status(hass, KEY)
+    hass.config_entries.async_loaded_entries.return_value = []
+    assert "not loaded" in setup_status(hass, KEY)
+    assert all(call[0] == "get_nodes" for call in client.method_calls)

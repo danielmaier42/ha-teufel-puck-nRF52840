@@ -10,8 +10,8 @@ PRODUCT = "Teufel Puck Thread"
 SERIAL = re.compile("[0-9a-f]{16}")
 
 
-def speakers(hass):
-    """Exclude test lights, unrelated devices and duplicate serial numbers."""
+def _candidates(hass):
+    """Keep duplicate identities blocked even if one of the nodes is offline."""
     found = {}
     for entry in hass.config_entries.async_loaded_entries("matter"):
         client = entry.runtime_data.adapter.matter_client
@@ -21,9 +21,10 @@ def speakers(hass):
             if (
                 attrs.get("0/40/2") == 0xFFF1
                 and attrs.get("0/40/4") == 0x8005
-                and attrs.get("0/40/5") == PRODUCT
+                and attrs.get("0/40/3") == PRODUCT
                 and isinstance(serial, str)
                 and SERIAL.fullmatch(serial)
+                and isinstance(attrs.get("1/29/0"), (list, tuple))
                 and any(
                     isinstance(item, dict) and item.get("0", item.get(0)) == 34
                     for item in attrs.get("1/29/0") or []
@@ -31,7 +32,27 @@ def speakers(hass):
             ):
                 key = "matter:" + serial
                 found[key] = None if key in found else (client, node)
-    return {key: pair for key, pair in found.items() if pair}
+    return found
+
+
+def speakers(hass):
+    """Offer only unambiguous endpoints."""
+    return {key: pair for key, pair in _candidates(hass).items() if pair}
+
+
+def setup_status(hass, number):
+    """Check cached identity without starting another pairing attempt."""
+    if not hass.config_entries.async_loaded_entries("matter"):
+        return "Matter is not loaded. Wait for it to reconnect before pairing."
+    candidates = _candidates(hass)
+    if number not in candidates:
+        return "Waiting for this bridge in Matter. For a new bridge, scan the QR code in the companion app. If setup stalls, check the Matter device list before retrying."
+    pair = candidates[number]
+    if pair is None:
+        return "Multiple Matter speakers have this serial number. Control is blocked. Check the device list before changing a pairing."
+    if not pair[1].available:
+        return "Paired but offline. Check USB power and Thread connectivity. Do not pair again."
+    return "Connected to Matter. No further pairing is needed."
 
 
 class MatterBridge:

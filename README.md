@@ -37,6 +37,12 @@ Open **Settings → Devices & services → Teufel Puck → Configure** on the Th
 
 The pairing value is stored in the Home Assistant configuration entry and can be included in backups. Protect both. Select the removal checkbox and submit to forget the saved code without removing the player or changing the firmware. Keep the original private build for recovery.
 
+## Recover a stalled setup
+
+Check **Configure** on the existing player first. Refreshing the connection status reads the Matter cache without sending a command or starting a pairing attempt. Keep a connected player, even if the phone previously reported an error. For an offline player, check power, the Thread border router and the Matter integration. Duplicate serial numbers block control.
+
+If the phone provisioned Thread but setup did not finish, compare the device list with the [local recovery instructions](firmware/thread/README.md#recover-an-interrupted-handoff). A server can keep trying after the phone dialog has closed. Avoid concurrent attempts. Open a basic network window only for the intended bridge. Keep the original private pairing data for rebuilds. The integration uses the product name and serial number independently of the editable node label.
+
 ## Operation
 
 Use the Home Assistant actions `media_player.volume_up` and `media_player.volume_down` with the player selected as the target. An unknown player state is expected. An unavailable player means the bridge is missing or offline. The integration checks every 30 seconds. On USB it follows the serial number across port changes and polls with `status`. On Thread it checks the Matter cache and verifies the serial number on the device before sending a step. Each step temporarily disconnects the dongle from Thread. Wait at least eight seconds and allow it to rejoin. A successful Matter response means the bridge accepted the request. It cannot confirm what the receiver did.

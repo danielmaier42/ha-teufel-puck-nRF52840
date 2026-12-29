@@ -177,6 +177,9 @@ def test_lifecycle(usb, tmp_path, thread, monkeypatch):
                     form["flow_id"], {"pairing": "0123456789abcdef:" + code}
                 )
                 assert scan["step_id"] == "scan"
+                assert "Waiting" in scan["description_placeholders"]["status"]
+                scan = await options.async_configure(scan["flow_id"], {"refresh": True})
+                assert scan["step_id"] == "scan"
                 assert scan["data_schema"].schema["qr_code"].config["data"] == code
                 await options.async_configure(scan["flow_id"], {})
                 assert code not in str(player.attributes)

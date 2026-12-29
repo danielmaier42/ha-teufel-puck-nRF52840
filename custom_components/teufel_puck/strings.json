@@ -19,7 +19,7 @@
       },
       "scan": {
         "title": "Matter pairing code",
-        "description": "In the Home Assistant app on your phone, add a new Matter device and scan this code. Keep it private. Close this dialog if the device is already paired.",
+        "description": "**{status}**\n\nKeep this original setup code private. A temporary sharing code from another controller is valid only for its own pairing window.",
         "data": {
           "qr_code": "Matter QR code"
         }
@@ -40,17 +40,18 @@
     "step": {
       "init": {
         "title": "Import Matter pairing code",
-        "description": "Paste the private pairing.txt value for this bridge once. It is saved in the configuration entry until removed.",
+        "description": "**{status}**\n\nTo display the QR code here, import the private pairing.txt value once. It stays in the configuration entry until removed.",
         "data": {
           "pairing": "Private pairing value"
         }
       },
       "scan": {
         "title": "Matter pairing code",
-        "description": "In the Home Assistant app on your phone, add a new Matter device and scan this code. Keep it private. Close this dialog if the device is already paired.",
+        "description": "**{status}**\n\nKeep this original setup code private. A temporary sharing code from another controller is valid only for its own pairing window.",
         "data": {
           "qr_code": "Matter QR code",
-          "forget": "Remove the stored code when closing"
+          "forget": "Remove the stored code when closing",
+          "refresh": "Check connection again without starting pairing"
         }
       }
     },

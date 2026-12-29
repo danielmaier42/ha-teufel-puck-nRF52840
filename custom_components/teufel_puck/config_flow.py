@@ -10,7 +10,7 @@ from homeassistant.helpers import selector
 
 from . import DOMAIN
 from .bridge import Bridge, BridgeError, devices
-from .matter import SERIAL, speakers
+from .matter import SERIAL, setup_status, speakers
 
 
 def pairing_field():
@@ -56,7 +56,7 @@ class TeufelPuckConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ports = await self.hass.async_add_executor_job(devices)
         ports.update({key: f"Matter · {key[7:]}" for key in speakers(self.hass)})
         if self.hass.config_entries.async_loaded_entries("matter"):
-            ports["manual"] = "Matter · enter serial number before pairing"
+            ports["manual"] = "Matter · use pairing file or serial number"
         if not ports:
             return self.async_abort(reason="no_bridge")
         errors = {}
@@ -130,7 +130,11 @@ class TeufelPuckConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_scan(self, user_input=None):
         if user_input is None:
             return self.async_show_form(
-                step_id="scan", data_schema=qr_schema(self._code)
+                step_id="scan",
+                data_schema=qr_schema(self._code),
+                description_placeholders={
+                    "status": setup_status(self.hass, self._number)
+                },
             )
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
@@ -158,6 +162,9 @@ class PairingOptions(config_entries.OptionsFlow):
             errors["pairing"] = "invalid_pairing"
         return self.async_show_form(
             step_id="init",
+            description_placeholders={
+                "status": setup_status(self.hass, entry.data["serial_number"])
+            },
             data_schema=vol.Schema({vol.Required("pairing"): pairing_field()}),
             errors=errors,
         )
@@ -165,6 +172,8 @@ class PairingOptions(config_entries.OptionsFlow):
     async def async_step_scan(self, user_input=None):
         entry = self.config_entry
         if user_input is not None:
+            if user_input.get("refresh") and not user_input.get("forget"):
+                return await self.async_step_scan()
             if user_input.get("forget"):
                 data = dict(entry.data)
                 data.pop("pairing_code", None)
@@ -172,7 +181,13 @@ class PairingOptions(config_entries.OptionsFlow):
             return self.async_create_entry(data=dict(entry.options))
         return self.async_show_form(
             step_id="scan",
+            description_placeholders={
+                "status": setup_status(self.hass, entry.data["serial_number"])
+            },
             data_schema=qr_schema(entry.data["pairing_code"]).extend(
-                {vol.Optional("forget", default=False): bool}
+                {
+                    vol.Optional("refresh", default=False): bool,
+                    vol.Optional("forget", default=False): bool,
+                }
             ),
         )
