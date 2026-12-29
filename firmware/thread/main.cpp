@@ -15,6 +15,7 @@
 #include <zephyr/net/openthread.h>
 #include <zephyr/sys/printk.h>
 #include <openthread/link.h>
+#include <openthread/udp.h>
 #include <openthread/thread.h>
 #include <app-common/zap-generated/cluster-objects.h>
 #include <atomic>
@@ -71,6 +72,19 @@ public:
 
 static SetupStatus setupStatus;
 
+// Observe sizes only while the operator requests USB diagnostics. No packet data is read.
+static unsigned received[4];
+static bool countMatter(void *, const otMessage *packet, const otMessageInfo *info)
+{
+    if (info->mSockPort == 5540) {
+        const auto size = otMessageGetLength(packet) - otMessageGetOffset(packet);
+        ++received[size == 26 ? 0 : size == 96 ? 1 : size == 98 ? 2 : 3];
+    }
+    return false;
+}
+static otUdpReceiver observer{nullptr, countMatter, nullptr};
+static bool observing;
+
 // This optional USB console never receives credentials or amplifier commands.
 static void report(const struct device *uart, const char *line)
 {
@@ -106,7 +120,19 @@ int main()
         uint32_t dtr = 0;
         if (!usb || uart_line_ctrl_get(uart, UART_LINE_CTRL_DTR, &dtr) || !dtr) continue;
         if (uart_poll_in(uart, &input)) continue;
-        if (input == 'S') {
+        if (input == 'M') {
+            auto *ctx = openthread_get_default_context();
+            openthread_api_mutex_lock(ctx);
+            auto *ot = openthread_get_default_instance();
+            if (observing) {
+                if (otUdpRemoveReceiver(ot, &observer) == OT_ERROR_NONE) observing = false;
+            } else {
+                for (auto &value : received) value = 0;
+                observing = otUdpAddReceiver(ot, &observer) == OT_ERROR_NONE;
+            }
+            openthread_api_mutex_unlock(ctx);
+            report(uart, observing ? "metrics=on\r\n" : "metrics=off\r\n");
+        } else if (input == 'S') {
             char line[240];
             unsigned attempts, sessions, failures, error;
             {
@@ -119,6 +145,9 @@ int main()
             auto *ctx = openthread_get_default_context();
             openthread_api_mutex_lock(ctx);
             auto *ot = openthread_get_default_instance();
+            char sizes[100];
+            snprintk(sizes, sizeof(sizes), " udp26=%u udp96=%u udp98=%u other=%u",
+                     received[0], received[1], received[2], received[3]);
             const auto ip = *otThreadGetIp6Counters(ot);
             const auto mac = *otLinkGetCounters(ot);
             int8_t rssi = 127;
@@ -126,9 +155,9 @@ int main()
             openthread_api_mutex_unlock(ctx);
             snprintk(line, sizeof(line),
                      "attempts=%u sessions=%u failures=%u error=%u rssi=%d "
-                     "tx=%u rx=%u tx_fail=%u rx_fail=%u frames=%u retries=%u busy=%u crc=%u\r\n",
+                     "tx=%u rx=%u tx_fail=%u rx_fail=%u frames=%u retries=%u busy=%u crc=%u%s\r\n",
                      attempts, sessions, failures, error, rssi, ip.mTxSuccess, ip.mRxSuccess,
-                     ip.mTxFailure, ip.mRxFailure, mac.mTxTotal, mac.mTxRetry, mac.mTxErrCca, mac.mRxErrFcs);
+                     ip.mTxFailure, ip.mRxFailure, mac.mTxTotal, mac.mTxRetry, mac.mTxErrCca, mac.mRxErrFcs, observing ? sizes : "");
             report(uart, line);
         } else if (input == 'C') {
             // Local USB access only. Never replace another controller's open window.
