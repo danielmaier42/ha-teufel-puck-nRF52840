@@ -6,3 +6,7 @@ __pycache__/
 *.hex
 *.bin
 /build/
+
+private.conf
+pair.png
+*.elf

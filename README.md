@@ -36,7 +36,7 @@ A missing radio confirmation is ambiguous. Check the amplifier before trying ano
 
 ## Development
 
-Use Python 3.14 in a virtual environment. Install `homeassistant==2026.12.4 pyserial==3.5 pytest` and run `python -m pytest -q`. Tests use simulated hardware and a temporary Home Assistant configuration. No radio is required.
+Use Python 3.14 in a virtual environment. Install `homeassistant==2026.12.4 pyserial==3.5 pytest intelhex` and run `python -m pytest -q`. Tests use simulated hardware and a temporary Home Assistant configuration. No radio is required.
 
 This independent project is unaffiliated with Teufel or Makerdiary.
 
@@ -45,3 +45,7 @@ This independent project is unaffiliated with Teufel or Makerdiary.
 The original integration and build tooling are available under the [MIT License](LICENSE). The TinyUSB patch retains the [upstream MIT notices](firmware/TinyUSB-LICENSE). Third-party firmware and SDK sources remain subject to their own terms.
 
 The [Teufel site icon](https://teufel.de/) and [Teufel wordmark](https://commons.wikimedia.org/wiki/File:Lautsprecher_Teufel_Logo.svg) identify compatible equipment. These trademarks are excluded from the project license.
+
+## Standalone radio experiment
+
+The [Matter over Thread prototype](firmware/thread/README.md) tests sequential access to the radio without a USB host. It is separate from the USB integration and cannot yet send amplifier commands.

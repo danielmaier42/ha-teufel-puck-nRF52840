@@ -1,0 +1,27 @@
+&uicr {
+    /delete-property/ gpio-as-nreset;
+    /delete-property/ nfct-pins-as-gpios;
+};
+&uart0 { status = "disabled"; };
+&flash0 {
+    /delete-node/ partitions;
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        probe_partition: partition@8000 {
+            label = "thread";
+            reg = <0x8000 0xd8000>;
+        };
+        storage_partition: partition@e0000 {
+            label = "storage";
+            reg = <0xe0000 0x8000>;
+        };
+    };
+};
+/ { chosen { zephyr,code-partition = &probe_partition; }; };
+&zephyr_udc0 {
+    probe_uart: cdc_acm_uart0 {
+        compatible = "zephyr,cdc-acm-uart";
+    };
+};
