@@ -1,12 +1,12 @@
 {
   "domain": "teufel_puck",
   "name": "Teufel Puck",
+  "categories": ["media_entertainment.speakers_audio"],
   "codeowners": ["@danielmaier42"],
   "config_flow": true,
   "documentation": "https://github.com/danielmaier42/ha-teufel-puck-nRF52840",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/danielmaier42/ha-teufel-puck-nRF52840/issues",
-  "requirements": ["pyserial==3.5"],
   "version": "0.1.0"
 }
