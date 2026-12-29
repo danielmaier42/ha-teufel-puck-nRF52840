@@ -4,16 +4,22 @@
 #include "nrf.h"
 #include "nrf_gzll.h"
 
-extern bool send_action(uint8_t action);
+extern uint8_t send_action(uint8_t action);
+
+static bool start_crystal(void)
+{
+    if (NRF_CLOCK->HFCLKSTAT & CLOCK_HFCLKSTAT_SRC_Msk) return true;
+    NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
+    NRF_CLOCK->TASKS_HFCLKSTART = 1;
+    for (unsigned count = 0; !NRF_CLOCK->EVENTS_HFCLKSTARTED; ++count) {
+        if (count == 1000000) return false;
+    }
+    return true;
+}
 
 static uint8_t exercise_radio(void)
 {
     static uint8_t channels[] = {2, 26, 42, 59, 79};
-    NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
-    NRF_CLOCK->TASKS_HFCLKSTART = 1;
-    for (unsigned count = 0; !NRF_CLOCK->EVENTS_HFCLKSTARTED; ++count) {
-        if (count == 1000000) return 0x53;
-    }
     // An idle, unsynchronized Device has no heartbeat. Only the Host
     // provides timeslot ticks without queuing a transmit payload.
     if (!nrf_gzll_init(NRF_GZLL_MODE_HOST) ||
@@ -47,9 +53,12 @@ int main(void)
         NRF_POWER->GPREGRET = 0;
         NRF_POWER->GPREGRET2 = 0x58;
         __enable_irq();
-        NRF_POWER->GPREGRET2 = action
-            ? (send_action((uint8_t)request) ? 0x59 : 0x5a)
-            : exercise_radio();
+        // The standalone radio stage runs without USB or the Thread clock driver.
+        uint8_t result = 0x53;
+        if (start_crystal()) {
+            result = action ? send_action((uint8_t)request) : exercise_radio();
+        }
+        NRF_POWER->GPREGRET2 = result;
         NVIC_SystemReset();
     }
     const uint32_t *vectors = (const uint32_t *)0x8000;

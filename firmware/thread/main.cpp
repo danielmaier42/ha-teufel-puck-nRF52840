@@ -104,6 +104,9 @@ int main()
     const auto result = NRF_POWER->GPREGRET2;
     NRF_POWER->GPREGRET2 = 0;
     nrf_gpio_pin_clear((result == 0x52 || result == 0x59) ? 22 : result >= 0x53 ? 23 : 24);
+    // Distinguish the last one-shot outcome even on a power-only USB supply.
+    if (result == 0x53 || result == 0x54) nrf_gpio_pin_clear(22); // Yellow
+    if (result == 0x5b) nrf_gpio_pin_clear(24); // Magenta
     const auto *uart = DEVICE_DT_GET(DT_NODELABEL(probe_uart));
     const bool usb = device_is_ready(uart) && usb_enable(nullptr) == 0;
     if (Nrf::Matter::PrepareServer() != CHIP_NO_ERROR ||
@@ -191,10 +194,10 @@ int main()
             report(uart, advertising ? "ble=enabled " : "ble=disabled ");
             static const char *const results[] = {
                 "passed", "clock-timeout", "init-failed", "tick-timeout",
-                "stop-timeout", "still-active", "interrupted", "step-confirmed", "step-unconfirmed"
+                "stop-timeout", "still-active", "interrupted", "step-confirmed", "step-unconfirmed", "no-link-ack"
             };
             report(uart, "gazell=");
-            report(uart, result >= 0x52 && result <= 0x5a ? results[result - 0x52] : "untested");
+            report(uart, result >= 0x52 && result <= 0x5b ? results[result - 0x52] : "untested");
             report(uart, open ? " window=open" : " window=closed");
             report(uart, fabrics == 0 ? " fabrics=0" : fabrics == 1 ? " fabrics=1" : " fabrics=multiple");
             report(uart, "\r\n");
