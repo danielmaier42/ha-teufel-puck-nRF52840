@@ -74,11 +74,11 @@ class MatterBridge:
         if self._busy or monotonic() < self._ready_at:
             raise HomeAssistantError("Wait for the bridge to rejoin Thread.")
 
-    async def press(self, *, hold):
+    async def press(self, *, hold, before_send=None):
         """Firmware 300 maps Step up to click and Step down to hold."""
-        await self.step(not hold, center=True)
+        await self.step(not hold, center=True, before_send=before_send)
 
-    async def step(self, up, *, center=False):
+    async def step(self, up, *, center=False, before_send=None):
         pair = speakers(self.hass).get(self.serial_number)
         if not pair or not pair[1].available:
             raise HomeAssistantError(
@@ -97,6 +97,7 @@ class MatterBridge:
             stepSize=1,
             transitionTime=0x5450 if center else 0,
         )
+        dispatched = False
         self._busy = True
         try:
             async with asyncio.timeout(12):
@@ -109,6 +110,9 @@ class MatterBridge:
                         raise HomeAssistantError(
                             "The center button requires the matching 0.3.0 bridge firmware."
                         )
+                if before_send is not None:
+                    before_send()
+                dispatched = True
                 await client.send_device_command(
                     node_id=node.node_id,
                     endpoint_id=1,
@@ -116,9 +120,14 @@ class MatterBridge:
                     interaction_timeout_ms=4000,
                 )
         except (MatterClientException, MatterError, TimeoutError, OSError) as err:
+            if not dispatched:
+                raise HomeAssistantError(
+                    "Matter bridge check failed. No command was sent. Wait for Thread to reconnect."
+                ) from err
             raise HomeAssistantError(
                 "Matter step unconfirmed. Check the receiver before retrying."
             ) from err
         finally:
             self._busy = False
-            self._ready_at = monotonic() + 8
+            if dispatched:
+                self._ready_at = monotonic() + 8

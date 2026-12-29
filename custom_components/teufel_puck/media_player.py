@@ -100,10 +100,17 @@ class ThreadPlayer(BasePlayer):
             raise HomeAssistantError("A receiver operation is in progress.")
         self._bridge.check_ready()
         self._changing = True
-        try:
+
+        def before_send():
+            if self._power() != current:
+                raise HomeAssistantError(
+                    "Power changed during the bridge check. No command was sent."
+                )
             if not self._entry.options.get("power_feedback"):
                 self._save(power=UNKNOWN)
-            await self._bridge.press(hold=True)
+
+        try:
+            await self._bridge.press(hold=True, before_send=before_send)
             self._save(muted=False)
             if not self._entry.options.get("power_feedback"):
                 self._save(power=target, power_time=time())
@@ -133,9 +140,14 @@ class ThreadPlayer(BasePlayer):
             return
         self._bridge.check_ready()
         self._changing = True
-        try:
+
+        def before_send():
+            if self._power() != "on" or self._entry.data.get("muted", False) != muted:
+                raise HomeAssistantError("Receiver state changed. No command was sent.")
             self._save(muted=None)
-            await self._bridge.press(hold=False)
+
+        try:
+            await self._bridge.press(hold=False, before_send=before_send)
             self._save(muted=mute)
         finally:
             self._changing = False

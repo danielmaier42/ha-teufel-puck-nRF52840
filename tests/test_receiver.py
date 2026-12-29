@@ -3,7 +3,7 @@
 import asyncio
 from time import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 from homeassistant.components.media_player import MediaPlayerEntityFeature as Feature
@@ -24,6 +24,7 @@ def player_fixture():
         check_ready=MagicMock(),
         press=AsyncMock(),
     )
+    bridge.press.side_effect = lambda **kwargs: kwargs["before_send"]()
     player = ThreadPlayer(bridge, entry)
     player.hass = MagicMock()
     player.hass.services.async_call = AsyncMock()
@@ -38,10 +39,10 @@ def test_power_and_duplicate():
     player, entry, bridge = player_fixture()
     asyncio.run(player.async_turn_on())
     asyncio.run(player.async_turn_on())
-    bridge.press.assert_awaited_once_with(hold=True)
+    bridge.press.assert_awaited_once_with(hold=True, before_send=ANY)
     assert entry.data["power"] == "on"
     asyncio.run(player.async_turn_off())
-    bridge.press.assert_awaited_with(hold=True)
+    bridge.press.assert_awaited_with(hold=True, before_send=ANY)
     assert entry.data["power"] == "off"
 
 
@@ -54,7 +55,7 @@ def test_feedback_and_auto_standby():
     bridge.press.assert_not_called()
     sensor.state = "off"
     asyncio.run(player.async_turn_on())
-    bridge.press.assert_awaited_once_with(hold=True)
+    bridge.press.assert_awaited_once_with(hold=True, before_send=ANY)
     sensor.state = "unavailable"
     with pytest.raises(HomeAssistantError):
         asyncio.run(player.async_turn_off())
@@ -63,7 +64,7 @@ def test_feedback_and_auto_standby():
 
 def test_no_retry_after_error():
     player, entry, bridge = player_fixture()
-    bridge.press.side_effect = HomeAssistantError("timeout")
+    bridge.press.side_effect = ambiguous_send
     for _ in range(2):
         with pytest.raises(HomeAssistantError):
             asyncio.run(player.async_turn_on())
@@ -86,7 +87,7 @@ def test_mute_and_unmute():
     for target in (True, False):
         asyncio.run(player.async_mute_volume(target))
         asyncio.run(player.async_mute_volume(target))
-        bridge.press.assert_awaited_once_with(hold=False)
+        bridge.press.assert_awaited_once_with(hold=False, before_send=ANY)
         assert player.is_volume_muted is target
         bridge.press.reset_mock()
 
@@ -103,7 +104,7 @@ def test_no_mute_in_standby_or_unknown(power):
 def test_ambiguous_mute():
     player, entry, bridge = player_fixture()
     entry.data.update(power="on", power_time=time())
-    bridge.press.side_effect = HomeAssistantError("timeout")
+    bridge.press.side_effect = ambiguous_send
     for _ in range(2):
         with pytest.raises(HomeAssistantError):
             asyncio.run(player.async_mute_volume(True))
@@ -131,3 +132,8 @@ def test_rejoin_does_not_invalidate_power_or_mute():
         asyncio.run(player.async_mute_volume(False))
     assert entry.data["power"] == "on" and entry.data["muted"] is True
     bridge.press.assert_not_called()
+
+
+def ambiguous_send(*, hold, before_send):
+    before_send()
+    raise HomeAssistantError("timeout")
