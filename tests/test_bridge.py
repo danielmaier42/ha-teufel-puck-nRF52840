@@ -131,7 +131,10 @@ def test_lifecycle(usb, tmp_path):
             await hass.async_block_till_done()
             entry = result["result"]
             assert entry.state == config_entries.ConfigEntryState.LOADED
-            assert hass.states.get("media_player.teufel_puck").state == "unknown"
+            player = hass.states.get("media_player.teufel_home_cinema")
+            assert player is not None, hass.states.async_entity_ids("media_player")
+            assert player.state == "unknown"
+            assert player.attributes["friendly_name"] == "Teufel Heimkino"
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
             assert entry.state == config_entries.ConfigEntryState.LOADED
