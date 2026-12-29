@@ -31,10 +31,11 @@ class TeufelPlayer(MediaPlayerEntity):
 
     def __init__(self, bridge):
         self._bridge = bridge
+        self.entity_id = "media_player.teufel_home_cinema"
         self._attr_unique_id = bridge.serial_number
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, bridge.serial_number)},
-            name="Teufel Puck",
+            name="Teufel Heimkino",
             manufacturer="Makerdiary",
             model="nRF52840 MDK USB Dongle",
         )
