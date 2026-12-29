@@ -10,6 +10,8 @@ Open the optional USB diagnostic port with DTR asserted at 115200 baud. Send `?`
 
 Send `S` to read volatile diagnostic counters since startup. Compare attempts, established sessions, failures and the last SDK error with the Matter server log. The remaining fields report parent RSSI in dBm (127 means unavailable), successful and failed Thread IPv6 sends and receives, transmitted MAC frames, retries, channel access failures and receive checksum errors. The counters include all Thread traffic. They do not prove delivery of a particular packet.
 
+For a limited delivery test, send `M` once and check for `metrics=on`. The `S` report then includes the number of datagrams received by OpenThread at local UDP port 5540 with 26, 96, 98 and other payload lengths in bytes. These buckets correspond to observed sizes during an interrupted setup. Length alone does not identify a message. The observer returns control to the normal UDP handler and never reads message contents. Send `M` again to disable it. Monitoring is off after boot. Enabling it resets the four counters.
+
 ## Recover an interrupted handoff
 
 If the phone has already provisioned Thread but Home Assistant did not add the speaker, first check the Matter device list to avoid duplicates. Check the bridge with `?`. The response includes the Thread attachment, commissioning window and fabric count. An existing fabric may belong to a different controller.
