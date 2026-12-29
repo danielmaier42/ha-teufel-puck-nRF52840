@@ -2,21 +2,24 @@
 
 Control a Teufel amplifier with a Makerdiary nRF52840 MDK USB Dongle and Home Assistant. This experimental custom integration creates one local media player per bridge. It does not need a cloud account, TV integration or home-specific automation.
 
+**Standalone operation** uses Matter over Thread. The dongle only needs USB power near the amplifier. A Thread border router, Home Assistant Matter integration and a phone for initial commissioning are required. No serial forwarding service is needed.
+
 ## What works
 
 | Capability | Evidence |
 | --- | --- |
+| Thread | Firmware boot and local Gazell timer handoff on hardware. Player setup, identity checks and single-step commands tested with a simulated Matter client. End-to-end testing pending. |
 | USB detection, setup, reload and removal | Tested with a physical dongle and Home Assistant Core 2026.12.4 on macOS |
 | Volume up and down | One encoder step per call, tested with simulated replies. The [upstream project](https://github.com/nalilord/TeufelPuck) reports Concept E 450 Digital results. Concept E Digital (CE 2013 SW) testing is pending. |
-| Power, mute state, absolute volume and named inputs | Unavailable. USB readiness cannot tell whether the amplifier is on or which source is active. |
+| Power, mute state, absolute volume and named inputs | Unavailable. Bridge readiness cannot tell whether the amplifier is on or which source is active. |
 
 **Check the amplifier's dial mode before each adjustment.** A rotation may change another setting in a different mode. Keep the original Puck intact. Coexistence with the original Puck and standby wake are unverified. Do not automate volume changes during evaluation.
 
 ## Install
 
-1. Prepare the [bridge firmware](firmware/README.md). Plug the flashed dongle into the host running Home Assistant. Pass the USB serial device through to the Home Assistant process or container with read/write access. Close other serial tools.
+1. For standalone use, prepare the [Thread firmware](firmware/thread/README.md). Pair it through Matter in the Home Assistant companion app using your private QR code. For wired use only, install the [USB firmware](firmware/README.md) instead and give Home Assistant read/write access to the serial device.
 2. In HACS, open **Custom repositories** from the menu, add `https://github.com/danielmaier42/ha-teufel-puck-nRF52840` as **Integration**, and download **Teufel Puck**. This is a custom repository, not a default catalog listing.
-3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Teufel Puck**, choose the USB port and confirm experimental control.
+3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Teufel Puck**, choose the Matter serial number or USB port and confirm experimental control. To prepare the player before commissioning, choose manual Matter setup and enter the serial number from your local build. The player becomes available after pairing.
 
 For a manual Git install, run the following from the Home Assistant configuration directory on a host with Git. Start with an absent destination directory.
 
@@ -30,13 +33,13 @@ Then follow step 3. Upgrade with HACS or run `git -C ha-teufel-puck-nRF52840 pul
 
 ## Operation
 
-Use the Home Assistant actions `media_player.volume_up` and `media_player.volume_down` with the player selected as the target. An unknown player state is expected. An unavailable player means USB communication failed. The integration checks the bridge every 30 seconds and follows the same USB serial number across port changes. Setup and polling send only `status`.
+Use the Home Assistant actions `media_player.volume_up` and `media_player.volume_down` with the player selected as the target. An unknown player state is expected. An unavailable player means the bridge is missing or offline. The integration checks every 30 seconds. On USB it follows the serial number across port changes and polls with `status`. On Thread it checks the Matter cache and verifies the serial number on the device before sending a step. Each step temporarily disconnects the dongle from Thread. Wait at least eight seconds and allow it to rejoin. A successful Matter response means the bridge accepted the request. It cannot confirm what the receiver did.
 
 A missing radio confirmation is ambiguous. Check the amplifier before trying another step. The integration never automatically repeats a step. After a bridge restart the receiver may have to be awake for the first command. Check USB passthrough again if the dongle is still in bootloader mode or exposes a different USB identity.
 
 ## Development
 
-Use Python 3.14 in a virtual environment. Install `homeassistant==2026.12.4 pyserial==3.5 pytest intelhex` and run `python -m pytest -q`. Tests use simulated hardware and a temporary Home Assistant configuration. No radio is required.
+Use Python 3.14 in a virtual environment. Install `homeassistant==2026.12.4 pyserial==3.5 pytest intelhex matter-python-client==1.6.1` and run `python -m pytest -q`. Tests use simulated hardware and a temporary Home Assistant configuration. No radio is required.
 
 This independent project is unaffiliated with Teufel or Makerdiary.
 
@@ -45,7 +48,3 @@ This independent project is unaffiliated with Teufel or Makerdiary.
 The original integration and build tooling are available under the [MIT License](LICENSE). The TinyUSB patch retains the [upstream MIT notices](firmware/TinyUSB-LICENSE). Third-party firmware and SDK sources remain subject to their own terms.
 
 The [Teufel site icon](https://teufel.de/) and [Teufel wordmark](https://commons.wikimedia.org/wiki/File:Lautsprecher_Teufel_Logo.svg) identify compatible equipment. These trademarks are excluded from the project license.
-
-## Standalone radio experiment
-
-The [Matter over Thread prototype](firmware/thread/README.md) tests sequential access to the radio without a USB host. It is separate from the USB integration and cannot yet send amplifier commands.

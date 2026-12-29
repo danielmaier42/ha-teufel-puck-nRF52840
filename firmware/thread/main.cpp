@@ -9,26 +9,48 @@
 #include <zephyr/sys/reboot.h>
 #include <hal/nrf_gpio.h>
 
-using namespace chip::app::Clusters;
-static K_SEM_DEFINE(probe, 0, 1);
-static bool armed;
+#include <app/InteractionModelEngine.h>
+#include <app-common/zap-generated/cluster-objects.h>
+#include <atomic>
 
-void MatterPostAttributeChangeCallback(const chip::app::ConcreteAttributePath &path,
-                                       uint8_t, uint16_t size, uint8_t *value)
+using namespace chip::app::Clusters;
+using Status = chip::Protocols::InteractionModel::Status;
+static K_SEM_DEFINE(pending, 0, 1);
+static std::atomic<uint8_t> request{0};
+
+static bool queue_once(uint8_t action)
 {
-    if (path.mEndpointId != 1 || path.mClusterId != OnOff::Id ||
-        path.mAttributeId != OnOff::Attributes::OnOff::Id || size != 1 ||
-        !chip::DeviceLayer::ConnectivityMgr().IsThreadAttached()) {
-        return;
-    }
-    // Require a separate off transition before each on. Ignore restored state.
-    if (*value == 0) {
-        armed = true;
-    } else if (armed && *value == 1) {
-        armed = false;
-        k_sem_give(&probe);
-    }
+    uint8_t idle = 0;
+    if (!request.compare_exchange_strong(idle, action)) return false;
+    k_sem_give(&pending);
+    return true;
 }
+
+class VolumeHandler final : public chip::app::CommandHandlerInterface {
+public:
+    VolumeHandler() : CommandHandlerInterface(chip::MakeOptional<chip::EndpointId>(1), LevelControl::Id) {}
+
+    void InvokeCommand(HandlerContext &ctx) override
+    {
+        using Step = LevelControl::Commands::Step::DecodableType;
+        HandleCommand<Step>(ctx, [](HandlerContext &context, const Step &args) {
+            const auto mode = static_cast<uint8_t>(args.stepMode);
+            Status status = Status::InvalidCommand;
+            if (mode <= 1 && args.stepSize == 1 && !args.transitionTime.IsNull() &&
+                args.transitionTime.Value() == 0 &&
+                chip::DeviceLayer::ConnectivityMgr().IsThreadAttached()) {
+                status = queue_once(mode == 0 ? 0x61 : 0x62) ? Status::Success : Status::Busy;
+            }
+            context.mCommandHandler.AddStatus(context.mRequestPath, status);
+        });
+        if (!ctx.mCommandHandled) {
+            ctx.SetCommandHandled();
+            ctx.mCommandHandler.AddStatus(ctx.mRequestPath, Status::UnsupportedCommand);
+        }
+    }
+};
+
+static VolumeHandler volume;
 
 // This optional USB console never receives credentials or amplifier commands.
 static void report(const struct device *uart, const char *line)
@@ -44,7 +66,7 @@ int main()
     }
     const auto result = NRF_POWER->GPREGRET2;
     NRF_POWER->GPREGRET2 = 0;
-    nrf_gpio_pin_clear(result == 0x52 ? 22 : result >= 0x53 ? 23 : 24);
+    nrf_gpio_pin_clear((result == 0x52 || result == 0x59) ? 22 : result >= 0x53 ? 23 : 24);
     const auto *uart = DEVICE_DT_GET(DT_NODELABEL(probe_uart));
     const bool usb = device_is_ready(uart) && usb_enable(nullptr) == 0;
     if (Nrf::Matter::PrepareServer() != CHIP_NO_ERROR ||
@@ -52,8 +74,15 @@ int main()
         nrf_gpio_pin_clear(23);
         return 1;
     }
+    {
+        chip::DeviceLayer::StackLock lock;
+        if (chip::app::InteractionModelEngine::GetInstance()->RegisterCommandHandler(&volume) != CHIP_NO_ERROR) {
+            nrf_gpio_pin_clear(23);
+            return 1;
+        }
+    }
     unsigned char input;
-    while (k_sem_take(&probe, K_MSEC(100)) != 0) {
+    while (k_sem_take(&pending, K_MSEC(100)) != 0) {
         uint32_t dtr = 0;
         if (!usb || uart_line_ctrl_get(uart, UART_LINE_CTRL_DTR, &dtr) || !dtr) continue;
         if (uart_poll_in(uart, &input)) continue;
@@ -67,10 +96,10 @@ int main()
             report(uart, advertising ? "ble=enabled " : "ble=disabled ");
             static const char *const results[] = {
                 "passed", "clock-timeout", "init-failed", "tick-timeout",
-                "stop-timeout", "still-active", "interrupted"
+                "stop-timeout", "still-active", "interrupted", "step-confirmed", "step-unconfirmed"
             };
             report(uart, "gazell=");
-            report(uart, result >= 0x52 && result <= 0x58 ? results[result - 0x52] : "untested");
+            report(uart, result >= 0x52 && result <= 0x5a ? results[result - 0x52] : "untested");
             report(uart, "\r\n");
         } else if (input == 'D') {
             // Makerdiary UF2 reset hint. No flash erasure on unsupported loaders.
@@ -78,11 +107,13 @@ int main()
             sys_reboot(SYS_REBOOT_WARM);
         } else if (input == '!') {
             report(uart, "starting local radio probe\r\n");
-            break;
+            queue_once(0x51);
         }
     }
     k_sleep(K_MSEC(800));
-    NRF_POWER->GPREGRET2 = 0x51;
+    const uint8_t action = request.load();
+    if (action == 0x61 || action == 0x62) NRF_POWER->GPREGRET = action ^ 0xffu;
+    NRF_POWER->GPREGRET2 = action;
     sys_reboot(SYS_REBOOT_WARM);
     return 0;
 }

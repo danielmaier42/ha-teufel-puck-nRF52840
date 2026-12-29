@@ -94,7 +94,8 @@ def test_bad_status(usb):
     usb[2].write.assert_called_once_with(b"status\r\n")
 
 
-def test_lifecycle(usb, tmp_path):
+@pytest.mark.parametrize("thread", [False, True])
+def test_lifecycle(usb, tmp_path, thread, monkeypatch):
     import asyncio
     from pathlib import Path
 
@@ -121,19 +122,47 @@ def test_lifecycle(usb, tmp_path):
             ):
                 assert await async_setup_component(hass, component, {})
             hass.state = CoreState.running
+            if thread:
+                original = hass.config_entries.async_loaded_entries
+                adapter = MagicMock()
+                adapter.matter_client.get_nodes.return_value = []
+                matter_entry = SimpleNamespace(
+                    runtime_data=SimpleNamespace(adapter=adapter)
+                )
+                monkeypatch.setattr(
+                    config_entries.ConfigEntries,
+                    "async_loaded_entries",
+                    lambda self, domain: (
+                        [matter_entry] if domain == "matter" else original(domain)
+                    ),
+                )
+                monkeypatch.setattr(bridge, "comports", list)
             flow = hass.config_entries.flow
             form = await flow.async_init("teufel_puck", context={"source": "user"})
-            data = {"serial_number": "fixture", "experimental": False}
+            data = {
+                "serial_number": "manual" if thread else "fixture",
+                "experimental": False,
+            }
             rejected = await flow.async_configure(form["flow_id"], data)
             assert rejected["errors"] == {"experimental": "confirm"}
             data["experimental"] = True
             result = await flow.async_configure(form["flow_id"], data)
             await hass.async_block_till_done()
+            if thread:
+                assert result["step_id"] == "thread"
+                result = await flow.async_configure(
+                    result["flow_id"], {"serial_number": "bad"}
+                )
+                assert result["errors"] == {"serial_number": "invalid_serial"}
+                result = await flow.async_configure(
+                    result["flow_id"], {"serial_number": "0123456789abcdef"}
+                )
+                await hass.async_block_till_done()
             entry = result["result"]
             assert entry.state == config_entries.ConfigEntryState.LOADED
             player = hass.states.get("media_player.teufel_home_cinema")
             assert player is not None, hass.states.async_entity_ids("media_player")
-            assert player.state == "unknown"
+            assert player.state == ("unavailable" if thread else "unknown")
             assert player.attributes["friendly_name"] == "Teufel Heimkino"
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
