@@ -8,6 +8,14 @@ The dongle has one radio. It accepts a step while attached to Thread and waits 8
 
 Open the optional USB diagnostic port with DTR asserted at 115200 baud. Send `?` for Matter, Thread, BLE and the previous Gazell result. Send `!` once for a host timer test with receive pipes disabled and no amplifier payload. Wait for USB to reappear and query again. Green means a successful local test or confirmed step, red indicates failure and blue indicates ordinary startup. Check Thread attachment separately. Send `D` and leave DTR asserted until disconnect to request UF2 mode on compatible loaders.
 
+## Recover an interrupted handoff
+
+If the phone has already provisioned Thread but Home Assistant did not add the speaker, first check the Matter device list to avoid duplicates. Check the bridge with `?`. The response includes the Thread attachment, commissioning window and fabric count. An existing fabric may belong to a different controller.
+
+With trusted physical USB access, send the single byte `C` only when attached and the previous window has closed. This requests a standard three-minute Basic Commissioning window on the local IP network using the private setup code. It leaves existing fabrics and Thread settings intact. A busy response means another window is open. An unavailable response means attachment or opening failed. No window is opened by a status read.
+
+When the response is `window=opened`, use the original setup code with a Matter controller on the same network. Only share the code with the intended controller. Verify the resulting device and player in Home Assistant. The console never prints the code. A previous temporary sharing code belongs to its own commissioning window.
+
 ## Local build
 
 Use a private working directory outside the tracked source tree. Set `PROBE` to the absolute path of this directory in the checkout, `NRF5_SDK_ROOT` to the extracted nRF5 SDK 17.1.0 and `ZEPHYR_BASE` to the Zephyr directory in an initialized nRF Connect SDK v2.6.2 west workspace. Install the NCS Python dependencies and use Arm GNU 13.3.Rel1 with `ZEPHYR_TOOLCHAIN_VARIANT=gnuarmemb`, `GNUARMEMB_TOOLCHAIN_PATH` and the Arm tools on PATH. Use CMake 3.31, Ninja and GN revision `5d8727f3fbf420538ff753ebc3ce96da28e12c22` from the pinned Pigweed manifest. Recent GN versions can reject the dependency graph in this SDK.

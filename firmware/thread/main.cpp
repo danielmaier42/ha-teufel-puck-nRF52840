@@ -10,6 +10,7 @@
 #include <hal/nrf_gpio.h>
 
 #include <app/InteractionModelEngine.h>
+#include <app/server/Server.h>
 #include <app-common/zap-generated/cluster-objects.h>
 #include <atomic>
 
@@ -86,10 +87,28 @@ int main()
         uint32_t dtr = 0;
         if (!usb || uart_line_ctrl_get(uart, UART_LINE_CTRL_DTR, &dtr) || !dtr) continue;
         if (uart_poll_in(uart, &input)) continue;
-        if (input == '?') {
+        if (input == 'C') {
+            // Local USB access only. Never replace another controller's open window.
+            const char *response = "window=unavailable\r\n";
+            {
+                chip::DeviceLayer::StackLock lock;
+                auto &window = chip::Server::GetInstance().GetCommissioningWindowManager();
+                if (window.IsCommissioningWindowOpen()) {
+                    response = "window=busy\r\n";
+                } else if (chip::DeviceLayer::ConnectivityMgr().IsThreadAttached() &&
+                           window.OpenBasicCommissioningWindow(chip::System::Clock::Seconds32(180),
+                               chip::CommissioningWindowAdvertisement::kDnssdOnly) == CHIP_NO_ERROR) {
+                    response = "window=opened\r\n";
+                }
+            }
+            report(uart, response);
+        } else if (input == '?') {
             chip::DeviceLayer::PlatformMgr().LockChipStack();
             const bool attached = chip::DeviceLayer::ConnectivityMgr().IsThreadAttached();
             const bool advertising = chip::DeviceLayer::ConnectivityMgr().IsBLEAdvertisingEnabled();
+            auto &server = chip::Server::GetInstance();
+            const auto fabrics = server.GetFabricTable().FabricCount();
+            const bool open = server.GetCommissioningWindowManager().IsCommissioningWindowOpen();
             chip::DeviceLayer::PlatformMgr().UnlockChipStack();
             report(uart, "matter=started ");
             report(uart, attached ? "thread=attached " : "thread=detached ");
@@ -100,6 +119,8 @@ int main()
             };
             report(uart, "gazell=");
             report(uart, result >= 0x52 && result <= 0x5a ? results[result - 0x52] : "untested");
+            report(uart, open ? " window=open" : " window=closed");
+            report(uart, fabrics == 0 ? " fabrics=0" : fabrics == 1 ? " fabrics=1" : " fabrics=multiple");
             report(uart, "\r\n");
         } else if (input == 'D') {
             // Makerdiary UF2 reset hint. No flash erasure on unsupported loaders.
