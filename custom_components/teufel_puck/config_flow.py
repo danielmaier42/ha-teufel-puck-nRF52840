@@ -12,7 +12,7 @@ from homeassistant.helpers import selector
 from . import DOMAIN
 from .bridge import Bridge, BridgeError, devices
 from .matter import SERIAL, setup_status, speakers
-from .receiver import INPUTS, UNKNOWN, assumed_power, parse_cycle
+from .receiver import UNKNOWN, assumed_power
 
 
 def pairing_field():
@@ -206,43 +206,29 @@ class PairingOptions(config_entries.OptionsFlow):
 
     async def async_step_receiver(self, user_input=None):
         entry = self.config_entry
-        errors = {}
         if user_input is not None:
-            try:
-                order = parse_cycle(user_input["order"])
-            except ValueError:
-                errors["order"] = "invalid_order"
-            else:
-                data = dict(entry.data)
-                data.update(
-                    power_time=time(),
-                    power=user_input["power"],
-                    source=user_input["source"],
-                )
-                self.hass.config_entries.async_update_entry(entry, data=data)
-                return self.async_create_entry(
-                    data={
-                        "order": list(order),
-                        "next_input": user_input.get("next_input"),
-                        "power_feedback": user_input.get("power_feedback"),
-                        "power_control": user_input.get("power_control", False),
-                    }
-                )
+            data = dict(entry.data)
+            data.pop("source", None)
+            data.update(
+                power_time=time(),
+                power=user_input["power"],
+                muted=user_input.get("muted", False),
+            )
+            self.hass.config_entries.async_update_entry(entry, data=data)
+            return self.async_create_entry(
+                data={
+                    "power_feedback": user_input.get("power_feedback"),
+                    "power_control": user_input.get("power_control", False),
+                }
+            )
         feedback = entry.options.get("power_feedback")
         feedback_field = (
             vol.Optional("power_feedback", description={"suggested_value": feedback})
             if feedback
             else vol.Optional("power_feedback")
         )
-        next_button = entry.options.get("next_input")
-        button_field = (
-            vol.Optional("next_input", description={"suggested_value": next_button})
-            if next_button
-            else vol.Optional("next_input")
-        )
         return self.async_show_form(
             step_id="receiver",
-            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required("power", default=assumed_power(entry.data)): vol.In(
@@ -252,17 +238,9 @@ class PairingOptions(config_entries.OptionsFlow):
                         "power_control",
                         default=entry.options.get("power_control", False),
                     ): bool,
-                    vol.Required(
-                        "source", default=entry.data.get("source", UNKNOWN)
-                    ): vol.In([UNKNOWN, *INPUTS]),
-                    vol.Required(
-                        "order", default=", ".join(entry.options.get("order", INPUTS))
-                    ): str,
+                    vol.Optional("muted", default=bool(entry.data.get("muted"))): bool,
                     feedback_field: selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="binary_sensor")
-                    ),
-                    button_field: selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["button", "input_button"])
                     ),
                 }
             ),

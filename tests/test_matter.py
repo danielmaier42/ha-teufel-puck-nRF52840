@@ -130,15 +130,16 @@ def test_setup_status_never_sends_or_pairs():
 
 
 @pytest.mark.parametrize("version", [0, 300])
-def test_power_requires_matching_version(version):
+@pytest.mark.parametrize("hold", [True, False])
+def test_center_requires_matching_version(version, hold):
     hass, client, _node = fixture_client()
     client.read_attribute.side_effect = [{"0/40/15": SERIAL}, {"0/40/9": version}]
     bridge = MatterBridge(hass, KEY)
     if version == 300:
-        asyncio.run(bridge.step(False, power=True))
+        asyncio.run(bridge.press(hold=hold))
         command = client.send_device_command.await_args.kwargs["command"]
-        assert command.transitionTime == 0x5450 and command.stepMode == 1
+        assert command.transitionTime == 0x5450 and command.stepMode == int(hold)
     else:
         with pytest.raises(HomeAssistantError):
-            asyncio.run(bridge.step(False, power=True))
+            asyncio.run(bridge.press(hold=hold))
         client.send_device_command.assert_not_called()
