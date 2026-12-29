@@ -8,6 +8,8 @@ The dongle has one radio. It accepts a step while attached to Thread and waits 8
 
 Open the optional USB diagnostic port with DTR asserted at 115200 baud. Send `?` for Matter, Thread, BLE and the previous Gazell result. Send `!` once for a host timer test with receive pipes disabled and no amplifier payload. Wait for USB to reappear and query again. Green means a successful local test or confirmed step, red indicates failure and blue indicates ordinary startup. Check Thread attachment separately. Send `D` and leave DTR asserted until disconnect to request UF2 mode on compatible loaders.
 
+Send `S` to read volatile diagnostic counters since startup. Compare attempts, established sessions, failures and the last SDK error with the Matter server log. The remaining fields report parent RSSI in dBm (127 means unavailable), successful and failed Thread IPv6 sends and receives, transmitted MAC frames, retries, channel access failures and receive checksum errors. The counters include all Thread traffic. They do not prove delivery of a particular packet.
+
 ## Recover an interrupted handoff
 
 If the phone has already provisioned Thread but Home Assistant did not add the speaker, first check the Matter device list to avoid duplicates. Check the bridge with `?`. The response includes the Thread attachment, commissioning window and fabric count. An existing fabric may belong to a different controller.
