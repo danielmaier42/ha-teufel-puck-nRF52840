@@ -185,6 +185,23 @@ def test_lifecycle(usb, tmp_path, thread, monkeypatch):
                 assert code not in str(player.attributes)
                 scan = await options.async_init(entry.entry_id)
                 assert scan["step_id"] == "scan"
+                calibration = await options.async_configure(
+                    scan["flow_id"], {"receiver": True}
+                )
+                assert calibration["step_id"] == "receiver"
+                result = await options.async_configure(
+                    calibration["flow_id"],
+                    {
+                        "source": "Optical In",
+                        "power": "off",
+                        "power_control": True,
+                        "order": "Line In 5.1, AUX, Coaxial In, Optical In, Bluetooth, USB",
+                    },
+                )
+                assert result["type"] == "create_entry"
+                assert entry.data["source"] == "Optical In"
+                assert entry.options["power_control"]
+                scan = await options.async_init(entry.entry_id)
                 await options.async_configure(scan["flow_id"], {"forget": True})
                 assert "pairing_code" not in entry.data
             assert await hass.config_entries.async_reload(entry.entry_id)

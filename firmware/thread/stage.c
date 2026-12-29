@@ -4,7 +4,7 @@
 #include "nrf.h"
 #include "nrf_gzll.h"
 
-extern bool send_step(bool up);
+extern bool send_action(uint8_t action);
 
 static uint8_t exercise_radio(void)
 {
@@ -40,15 +40,15 @@ int main(void)
     __DSB();
     __ISB();
     const uint32_t request = NRF_POWER->GPREGRET2;
-    const bool volume = (request == 0x61 || request == 0x62) &&
+    const bool action = (request >= 0x61 && request <= 0x64) &&
                         NRF_POWER->GPREGRET == (request ^ 0xffu);
-    if (volume || request == 0x51) {
+    if (action || request == 0x51) {
         // Consume before running so an interrupted test cannot replay.
         NRF_POWER->GPREGRET = 0;
         NRF_POWER->GPREGRET2 = 0x58;
         __enable_irq();
-        NRF_POWER->GPREGRET2 = volume
-            ? (send_step(request == 0x61) ? 0x59 : 0x5a)
+        NRF_POWER->GPREGRET2 = action
+            ? (send_action((uint8_t)request) ? 0x59 : 0x5a)
             : exercise_radio();
         NVIC_SystemReset();
     }

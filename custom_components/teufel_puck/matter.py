@@ -69,7 +69,7 @@ class MatterBridge:
         pair = speakers(self.hass).get(self.serial_number)
         return bool(pair and pair[1].available)
 
-    async def step(self, up):
+    async def step(self, up, *, power=False):
         pair = speakers(self.hass).get(self.serial_number)
         if not pair or not pair[1].available:
             raise HomeAssistantError(
@@ -85,7 +85,9 @@ class MatterBridge:
         client, node = pair
         mode = LevelControl.Enums.StepModeEnum
         command = LevelControl.Commands.Step(
-            stepMode=mode.kUp if up else mode.kDown, stepSize=1, transitionTime=0
+            stepMode=mode.kUp if up else mode.kDown,
+            stepSize=1,
+            transitionTime=0x5450 if power else 0,
         )
         self._busy = True
         try:
@@ -93,6 +95,12 @@ class MatterBridge:
                 current = await client.read_attribute(node.node_id, "0/40/15")
                 if current.get("0/40/15") != self.serial_number.removeprefix("matter:"):
                     raise HomeAssistantError("Unexpected Matter device identity.")
+                if power:
+                    version = await client.read_attribute(node.node_id, "0/40/9")
+                    if version.get("0/40/9") != 300:
+                        raise HomeAssistantError(
+                            "Power requires the matching 0.3.0 bridge firmware."
+                        )
                 await client.send_device_command(
                     node_id=node.node_id,
                     endpoint_id=1,

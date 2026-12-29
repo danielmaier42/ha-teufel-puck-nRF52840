@@ -8,10 +8,12 @@ Control a Teufel amplifier with a Makerdiary nRF52840 MDK USB Dongle and Home As
 
 | Capability | Evidence |
 | --- | --- |
-| Thread | Firmware boot and local Gazell timer handoff on hardware. Player setup, identity checks and single-step commands tested with a simulated Matter client. End-to-end testing pending. |
+| Thread | Firmware boot and local Gazell timer handoff on hardware. Player setup, identity checks and single-step commands tested with a simulated Matter client. Commissioning and a live firmware version read succeeded. Physical amplifier tests are pending. |
 | USB detection, setup, reload and removal | Tested with a physical dongle and Home Assistant Core 2026.12.4 on macOS |
 | Volume up and down | One encoder step per call, tested with simulated replies. The [upstream project](https://github.com/nalilord/TeufelPuck) reports Concept E 450 Digital results. Concept E Digital (CE 2013 SW) testing is pending. |
-| Power, mute state, absolute volume and named inputs | Unavailable. Bridge readiness cannot tell whether the amplifier is on or which source is active. |
+| Wake and standby | Experimental center press and hold on Thread firmware 0.3.0. Receiver behavior is unverified. |
+| Named inputs | Requires an external next-input button. The stick has no verified side-button command. |
+| Mute state and absolute volume | Unavailable. |
 
 **Check the amplifier's dial mode before each adjustment.** A rotation may change another setting in a different mode. Keep the original Puck intact. Coexistence with the original Puck and standby wake are unverified. Do not automate volume changes during evaluation.
 
@@ -48,6 +50,14 @@ If the phone provisioned Thread but setup did not finish, compare the device lis
 Use the Home Assistant actions `media_player.volume_up` and `media_player.volume_down` with the player selected as the target. An unknown player state is expected. An unavailable player means the bridge is missing or offline. The integration checks every 30 seconds. On USB it follows the serial number across port changes and polls with `status`. On Thread it checks the Matter cache and verifies the serial number on the device before sending a step. Each step temporarily disconnects the dongle from Thread. Wait at least eight seconds and allow it to rejoin. A successful Matter response means the bridge accepted the request. It cannot confirm what the receiver did.
 
 A missing radio confirmation is ambiguous. Check the amplifier before trying another step. The integration never automatically repeats a step. After a bridge restart the receiver may have to be awake for the first command. Check USB passthrough again if the dongle is still in bootloader mode or exposes a different USB identity.
+
+## Receiver calibration on Thread
+
+Open **Configure**, select **Configure receiver state and controls**, then enter the actual power and input. Saving sends no command. Wait up to 30 seconds for the player to refresh.
+
+* Power control is optional. A short press may mute an awake receiver. A hold requests standby. Confirm the result before another action. A Matter acknowledgement only confirms the request reached the stick.
+* For automatic standby tracking, select any binary sensor that is on while the amplifier is awake. Keep any power thresholds or delays in your own Home Assistant configuration. Missing sensor data blocks power actions. Without a sensor, the player remembers standby and expires its awake estimate after ten minutes. This precaution does not measure silence. Reconfirm power in Configure after expiry, an uncertain result or manual changes.
+* For input selection, configure a button that advances the receiver by exactly one input. Enter all six names in the actual forward order. The initial list is provisional. The player remembers the last assumed input across restarts and sends only the forward distance, wrapping as needed. Check the actual input after a failed step, then recalibrate. With no button the player stores the input for reference only.
 
 ## Development
 

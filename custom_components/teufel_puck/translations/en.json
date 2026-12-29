@@ -42,7 +42,8 @@
         "title": "Import Matter pairing code",
         "description": "**{status}**\n\nTo display the QR code here, import the private pairing.txt value once. It stays in the configuration entry until removed.",
         "data": {
-          "pairing": "Private pairing value"
+          "pairing": "Private pairing value",
+          "receiver": "Configure receiver state and controls"
         }
       },
       "scan": {
@@ -51,12 +52,26 @@
         "data": {
           "qr_code": "Matter QR code",
           "forget": "Remove the stored code when closing",
-          "refresh": "Check connection again without starting pairing"
+          "refresh": "Check connection again without starting pairing",
+          "receiver": "Configure receiver state and controls"
+        }
+      },
+      "receiver": {
+        "title": "Receiver calibration",
+        "description": "Calibration sends no command. A short press can mute an active receiver. Without feedback, the on estimate expires after ten minutes. Confirm power again after automatic standby or expiry. For source control, select a verified next-input button and list all six inputs in forward order, separated by commas.",
+        "data": {
+          "power": "Current power",
+          "power_control": "Enable experimental wake and standby",
+          "source": "Current input",
+          "order": "Input order",
+          "next_input": "Optional next-input button",
+          "power_feedback": "Optional power feedback (on while awake)"
         }
       }
     },
     "error": {
-      "invalid_pairing": "Use the complete pairing.txt value from the matching firmware build."
+      "invalid_pairing": "Use the complete pairing.txt value from the matching firmware build.",
+      "invalid_order": "Use every input shown in the list exactly once, separated by commas."
     }
   }
 }
