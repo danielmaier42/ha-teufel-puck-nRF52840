@@ -69,14 +69,22 @@ class MatterBridge:
         pair = speakers(self.hass).get(self.serial_number)
         return bool(pair and pair[1].available)
 
-    async def step(self, up, *, power=False):
+    def check_ready(self):
+        """Reject a local cooldown before changing optimistic state."""
+        if self._busy or monotonic() < self._ready_at:
+            raise HomeAssistantError("Wait for the bridge to rejoin Thread.")
+
+    async def press(self, *, hold):
+        """Firmware 300 maps Step up to click and Step down to hold."""
+        await self.step(not hold, center=True)
+
+    async def step(self, up, *, center=False):
         pair = speakers(self.hass).get(self.serial_number)
         if not pair or not pair[1].available:
             raise HomeAssistantError(
                 "Pair the Thread bridge in Matter and check connectivity."
             )
-        if self._busy or monotonic() < self._ready_at:
-            raise HomeAssistantError("Wait for the bridge to rejoin Thread.")
+        self.check_ready()
 
         from chip.clusters.Objects import LevelControl
         from matter_server.client.exceptions import MatterClientException
@@ -87,7 +95,7 @@ class MatterBridge:
         command = LevelControl.Commands.Step(
             stepMode=mode.kUp if up else mode.kDown,
             stepSize=1,
-            transitionTime=0x5450 if power else 0,
+            transitionTime=0x5450 if center else 0,
         )
         self._busy = True
         try:
@@ -95,11 +103,11 @@ class MatterBridge:
                 current = await client.read_attribute(node.node_id, "0/40/15")
                 if current.get("0/40/15") != self.serial_number.removeprefix("matter:"):
                     raise HomeAssistantError("Unexpected Matter device identity.")
-                if power:
+                if center:
                     version = await client.read_attribute(node.node_id, "0/40/9")
                     if version.get("0/40/9") != 300:
                         raise HomeAssistantError(
-                            "Power requires the matching 0.3.0 bridge firmware."
+                            "The center button requires the matching 0.3.0 bridge firmware."
                         )
                 await client.send_device_command(
                     node_id=node.node_id,

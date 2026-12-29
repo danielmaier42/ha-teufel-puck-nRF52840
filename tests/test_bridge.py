@@ -192,14 +192,13 @@ def test_lifecycle(usb, tmp_path, thread, monkeypatch):
                 result = await options.async_configure(
                     calibration["flow_id"],
                     {
-                        "source": "Optical In",
+                        "muted": False,
                         "power": "off",
                         "power_control": True,
-                        "order": "Line In 5.1, AUX, Coaxial In, Optical In, Bluetooth, USB",
                     },
                 )
                 assert result["type"] == "create_entry"
-                assert entry.data["source"] == "Optical In"
+                assert entry.data["muted"] is False
                 assert entry.options["power_control"]
                 scan = await options.async_init(entry.entry_id)
                 await options.async_configure(scan["flow_id"], {"forget": True})

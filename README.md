@@ -11,9 +11,9 @@ Control a Teufel amplifier with a Makerdiary nRF52840 MDK USB Dongle and Home As
 | Thread | Firmware boot and local Gazell timer handoff on hardware. Player setup, identity checks and single-step commands tested with a simulated Matter client. Commissioning and a live firmware version read succeeded. Physical amplifier tests are pending. |
 | USB detection, setup, reload and removal | Tested with a physical dongle and Home Assistant Core 2026.12.4 on macOS |
 | Volume up and down | One encoder step per call, tested with simulated replies. The [upstream project](https://github.com/nalilord/TeufelPuck) reports Concept E 450 Digital results. Concept E Digital (CE 2013 SW) testing is pending. |
-| Wake and standby | Experimental center press and hold on Thread firmware 0.3.0. Receiver behavior is unverified. |
-| Named inputs | Requires an external next-input button. The stick has no verified side-button command. |
-| Mute state and absolute volume | Unavailable. |
+| Power | Both on and off use a long center press on Thread firmware 0.3.0. Receiver behavior is unverified. |
+| Mute and unmute | Short press while awake. Mute state is assumed. |
+| Input selection and absolute volume | Unavailable. |
 
 **Check the amplifier's dial mode before each adjustment.** A rotation may change another setting in a different mode. Keep the original Puck intact. Coexistence with the original Puck and standby wake are unverified. Do not automate volume changes during evaluation.
 
@@ -53,11 +53,11 @@ A missing radio confirmation is ambiguous. Check the amplifier before trying ano
 
 ## Receiver calibration on Thread
 
-Open **Configure**, select **Configure receiver state and controls**, then enter the actual power and input. Saving sends no command. Wait up to 30 seconds for the player to refresh.
+Open **Configure**, select **Configure receiver state and controls**, then enter the actual power and mute state. Saving sends no command. Wait up to 30 seconds for the player to refresh.
 
-* Power control is optional. A short press may mute an awake receiver. A hold requests standby. Confirm the result before another action. A Matter acknowledgement only confirms the request reached the stick.
+* Enable experimental power and mute controls to use the center button. A hold toggles power. A short press can wake a sleeping receiver. Confirm the result before another action. A Matter acknowledgement only confirms the request reached the stick.
 * For automatic standby tracking, select any binary sensor that is on while the amplifier is awake. Keep any power thresholds or delays in your own Home Assistant configuration. Missing sensor data blocks power actions. Without a sensor, the player remembers standby and expires its awake estimate after ten minutes. This precaution does not measure silence. Reconfirm power in Configure after expiry, an uncertain result or manual changes.
-* For input selection, configure a button that advances the receiver by exactly one input. Enter all six names in the actual forward order. The initial list is provisional. The player remembers the last assumed input across restarts and sends only the forward distance, wrapping as needed. Check the actual input after a failed step, then recalibrate. With no button the player stores the input for reference only.
+* Use `media_player.volume_mute` while the receiver is awake. The player assumes unmuted after power changes and remembers subsequent requests. Matching requests do nothing. After an uncertain mute request, confirm the actual mute state in Configure. Wait for Thread to reconnect between actions. The optional sensor measures power only.
 
 ## Development
 

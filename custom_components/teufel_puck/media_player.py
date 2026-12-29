@@ -1,6 +1,5 @@
 """Control the receiver without treating transport readiness as power."""
 
-import asyncio
 from datetime import timedelta
 from time import time
 
@@ -16,7 +15,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from . import DOMAIN
 from .bridge import BridgeError
 from .matter import MatterBridge
-from .receiver import INPUTS, UNKNOWN, assumed_power, forward_steps
+from .receiver import UNKNOWN, assumed_power
 
 SCAN_INTERVAL = timedelta(seconds=30)
 
@@ -81,14 +80,11 @@ class ThreadPlayer(BasePlayer):
             features |= (
                 MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
             )
-        order = options.get("order", INPUTS)
-        source = self._entry.data.get("source")
-        self._attr_source = source if source in order else None
-        self._attr_extra_state_attributes = {"assumed_input": self._attr_source}
-        self._attr_source_list = None
-        if options.get("next_input") and self._attr_source:
-            self._attr_source_list = list(order)
-            features |= MediaPlayerEntityFeature.SELECT_SOURCE
+        self._attr_is_volume_muted = None
+        if options.get("power_control") and power == "on":
+            self._attr_is_volume_muted = self._entry.data.get("muted", False)
+            if self._attr_is_volume_muted is not None:
+                features |= MediaPlayerEntityFeature.VOLUME_MUTE
         self._attr_supported_features = features
 
     async def _set_power(self, on):
@@ -102,11 +98,13 @@ class ThreadPlayer(BasePlayer):
             return
         if self._changing:
             raise HomeAssistantError("A receiver operation is in progress.")
+        self._bridge.check_ready()
         self._changing = True
         try:
             if not self._entry.options.get("power_feedback"):
                 self._save(power=UNKNOWN)
-            await self._bridge.step(on, power=True)
+            await self._bridge.press(hold=True)
+            self._save(muted=False)
             if not self._entry.options.get("power_feedback"):
                 self._save(power=target, power_time=time())
         finally:
@@ -120,37 +118,25 @@ class ThreadPlayer(BasePlayer):
     async def async_turn_off(self):
         await self._set_power(False)
 
-    async def async_select_source(self, source):
-        options = self._entry.options
-        order = options.get("order", INPUTS)
-        button = options.get("next_input")
-        steps = forward_steps(order, self._entry.data.get("source"), source)
-        if not steps:
+    async def async_mute_volume(self, mute):
+        """Translate an absolute mute request to at most one short press."""
+        if self._changing:
+            raise HomeAssistantError("A receiver operation is in progress.")
+        muted = self._entry.data.get("muted", False)
+        if (
+            not self._entry.options.get("power_control")
+            or self._power() != "on"
+            or muted is None
+        ):
+            raise HomeAssistantError("Confirm receiver power and mute in Configure.")
+        if muted == mute:
             return
-        if not button or self._changing or self._power() == "off":
-            raise HomeAssistantError("Check receiver power and the next-input button.")
+        self._bridge.check_ready()
         self._changing = True
         try:
-            self._save(source=UNKNOWN)
-            for i in range(steps):
-                if i:
-                    await asyncio.sleep(0.7)
-                state = self.hass.states.get(button)
-                if (
-                    state is None
-                    or state.state == "unavailable"
-                    or self._power() == "off"
-                ):
-                    raise HomeAssistantError(
-                        "Input change interrupted. Confirm the current input."
-                    )
-                await self.hass.services.async_call(
-                    button.partition(".")[0],
-                    "press",
-                    {"entity_id": button},
-                    blocking=True,
-                )
-            self._save(source=source)
+            self._save(muted=None)
+            await self._bridge.press(hold=False)
+            self._save(muted=mute)
         finally:
             self._changing = False
             await self.async_update()
