@@ -10,6 +10,12 @@
 #include <hal/nrf_gpio.h>
 
 #include <app/InteractionModelEngine.h>
+#include <app/server/Server.h>
+#include <app/server/AppDelegate.h>
+#include <zephyr/net/openthread.h>
+#include <zephyr/sys/printk.h>
+#include <openthread/link.h>
+#include <openthread/thread.h>
 #include <app-common/zap-generated/cluster-objects.h>
 #include <atomic>
 
@@ -52,6 +58,19 @@ public:
 
 static VolumeHandler volume;
 
+class SetupStatus final : public AppDelegate {
+public:
+    void OnCommissioningSessionEstablishmentStarted() override { ++attempts; }
+    void OnCommissioningSessionStarted() override { ++sessions; }
+    void OnCommissioningSessionEstablishmentError(CHIP_ERROR error) override {
+        ++failures;
+        lastError = error.AsInteger();
+    }
+    unsigned attempts = 0, sessions = 0, failures = 0, lastError = 0;
+};
+
+static SetupStatus setupStatus;
+
 // This optional USB console never receives credentials or amplifier commands.
 static void report(const struct device *uart, const char *line)
 {
@@ -76,6 +95,7 @@ int main()
     }
     {
         chip::DeviceLayer::StackLock lock;
+        chip::Server::GetInstance().GetCommissioningWindowManager().SetAppDelegate(&setupStatus);
         if (chip::app::InteractionModelEngine::GetInstance()->RegisterCommandHandler(&volume) != CHIP_NO_ERROR) {
             nrf_gpio_pin_clear(23);
             return 1;
@@ -86,10 +106,52 @@ int main()
         uint32_t dtr = 0;
         if (!usb || uart_line_ctrl_get(uart, UART_LINE_CTRL_DTR, &dtr) || !dtr) continue;
         if (uart_poll_in(uart, &input)) continue;
-        if (input == '?') {
+        if (input == 'S') {
+            char line[240];
+            unsigned attempts, sessions, failures, error;
+            {
+                chip::DeviceLayer::StackLock lock;
+                attempts = setupStatus.attempts;
+                sessions = setupStatus.sessions;
+                failures = setupStatus.failures;
+                error = setupStatus.lastError;
+            }
+            auto *ctx = openthread_get_default_context();
+            openthread_api_mutex_lock(ctx);
+            auto *ot = openthread_get_default_instance();
+            const auto ip = *otThreadGetIp6Counters(ot);
+            const auto mac = *otLinkGetCounters(ot);
+            int8_t rssi = 127;
+            otThreadGetParentAverageRssi(ot, &rssi);
+            openthread_api_mutex_unlock(ctx);
+            snprintk(line, sizeof(line),
+                     "attempts=%u sessions=%u failures=%u error=%u rssi=%d "
+                     "tx=%u rx=%u tx_fail=%u rx_fail=%u frames=%u retries=%u busy=%u crc=%u\r\n",
+                     attempts, sessions, failures, error, rssi, ip.mTxSuccess, ip.mRxSuccess,
+                     ip.mTxFailure, ip.mRxFailure, mac.mTxTotal, mac.mTxRetry, mac.mTxErrCca, mac.mRxErrFcs);
+            report(uart, line);
+        } else if (input == 'C') {
+            // Local USB access only. Never replace another controller's open window.
+            const char *response = "window=unavailable\r\n";
+            {
+                chip::DeviceLayer::StackLock lock;
+                auto &window = chip::Server::GetInstance().GetCommissioningWindowManager();
+                if (window.IsCommissioningWindowOpen()) {
+                    response = "window=busy\r\n";
+                } else if (chip::DeviceLayer::ConnectivityMgr().IsThreadAttached() &&
+                           window.OpenBasicCommissioningWindow(chip::System::Clock::Seconds32(180),
+                               chip::CommissioningWindowAdvertisement::kDnssdOnly) == CHIP_NO_ERROR) {
+                    response = "window=opened\r\n";
+                }
+            }
+            report(uart, response);
+        } else if (input == '?') {
             chip::DeviceLayer::PlatformMgr().LockChipStack();
             const bool attached = chip::DeviceLayer::ConnectivityMgr().IsThreadAttached();
             const bool advertising = chip::DeviceLayer::ConnectivityMgr().IsBLEAdvertisingEnabled();
+            auto &server = chip::Server::GetInstance();
+            const auto fabrics = server.GetFabricTable().FabricCount();
+            const bool open = server.GetCommissioningWindowManager().IsCommissioningWindowOpen();
             chip::DeviceLayer::PlatformMgr().UnlockChipStack();
             report(uart, "matter=started ");
             report(uart, attached ? "thread=attached " : "thread=detached ");
@@ -100,6 +162,8 @@ int main()
             };
             report(uart, "gazell=");
             report(uart, result >= 0x52 && result <= 0x5a ? results[result - 0x52] : "untested");
+            report(uart, open ? " window=open" : " window=closed");
+            report(uart, fabrics == 0 ? " fabrics=0" : fabrics == 1 ? " fabrics=1" : " fabrics=multiple");
             report(uart, "\r\n");
         } else if (input == 'D') {
             // Makerdiary UF2 reset hint. No flash erasure on unsupported loaders.
