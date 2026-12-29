@@ -1,0 +1,21 @@
+diff --git a/src/portable/nordic/nrf5x/dcd_nrf5x.c b/src/portable/nordic/nrf5x/dcd_nrf5x.c
+index 59c2f36..481e467 100644
+--- a/src/portable/nordic/nrf5x/dcd_nrf5x.c
++++ b/src/portable/nordic/nrf5x/dcd_nrf5x.c
+@@ -574,3 +574,3 @@ static bool hfclk_running(void)
+
+-  return nrf_clock_hf_is_running(NRF_CLOCK, NRF_CLOCK_HFCLK_HIGH_ACCURACY);
++  return nrf_clock_hf_is_running(NRF_CLOCK_HFCLK_HIGH_ACCURACY);
+ }
+@@ -590,4 +590,4 @@ static void hfclk_enable(void)
+
+-  nrf_clock_event_clear(NRF_CLOCK, NRF_CLOCK_EVENT_HFCLKSTARTED);
+-  nrf_clock_task_trigger(NRF_CLOCK, NRF_CLOCK_TASK_HFCLKSTART);
++  nrf_clock_event_clear(NRF_CLOCK_EVENT_HFCLKSTARTED);
++  nrf_clock_task_trigger(NRF_CLOCK_TASK_HFCLKSTART);
+ }
+@@ -604,3 +604,3 @@ static void hfclk_disable(void)
+
+-  nrf_clock_task_trigger(NRF_CLOCK, NRF_CLOCK_TASK_HFCLKSTOP);
++  nrf_clock_task_trigger(NRF_CLOCK_TASK_HFCLKSTOP);
+ }

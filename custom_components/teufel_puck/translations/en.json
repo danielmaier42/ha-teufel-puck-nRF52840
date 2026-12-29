@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect a Teufel Puck bridge",
+        "description": "Use volume controls only when the amplifier is in volume mode. In other modes the same dial may change the input or another setting. Setup checks USB only.",
+        "data": {
+          "serial_number": "USB bridge",
+          "experimental": "Enable experimental single-step volume control"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not verify the bridge. Check USB access and firmware.",
+      "confirm": "Confirm experimental control to continue."
+    },
+    "abort": {
+      "no_bridge": "No Teufel PUK USB Bridge found. Connect the flashed dongle and check USB passthrough.",
+      "already_configured": "This bridge is already configured."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.uf2
+*.hex
+*.bin
+/build/
